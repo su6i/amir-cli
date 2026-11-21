@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/project_logo.svg" width="350" alt="Amir CLI Logo">
+  <img src="assets/project_logo_horizontal.jpg" width="600" alt="Amir CLI Logo">
   <h1>Amir CLI 🚀</h1>
 
   ![Version](https://img.shields.io/badge/Version-1.0.0-blue.svg)

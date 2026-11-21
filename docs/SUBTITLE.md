@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../assets/project_logo.svg" width="350" alt="Subtitle Generator Logo">
+  <img src="../assets/project_logo_horizontal.jpg" width="600" alt="Subtitle Generator Logo">
   <h1>🎬 Multi-Language Video Subtitle Generator</h1>
 
   ![Version](https://img.shields.io/badge/Version-1.1.0-blue.svg)
