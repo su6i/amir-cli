@@ -23,6 +23,7 @@ _amir() {
             'keyboard:Show keyboard layout (FR/EN/FA) with key combos'
             'todo:Manage quick task list'
             'clip:Copy text or file to clipboard'
+            'brightness:Control display brightness (macOS, Wayland, X11, TTY, DDC/CI)'
             'router:AI gateway (gemini/gemma free, deepseek, minimax, grok) + memory; models subcommand replaces llm-lists'
             'apply:Tailor CV and Cover Letter for a job from a URL'
             'watermark:Add logo or text watermark to images/videos'
@@ -395,7 +396,28 @@ _amir() {
                 '--normalize[Force transcoding to H.264/AAC for older macOS compatibility]' \
                 '--po-token[Pass GVS PO Token (e.g. web+XXX) for YouTube 720p+]:token:' \
                 '--yt-dlp-args[Pass extra arguments directly to yt-dlp]:args:' \
-                '(-f --format)'{-f,--format}'[Image format for Instagram photos (default: jpg)]:format:(jpg png webp)'
+                '(-f --format)'{-f,--format}'[Image format for Instagram photos (default: jpg)]:format:(jpg png webp)' \
+                '(--fast --aria2)'{--fast,--aria2}'[Force 16-connection direct download via aria2c]' \
+                '--gdrive[Force Google Drive download via gdown]' \
+                '(-c --connections)'{-c,--connections}'[Parallel connections for aria2c (default: 16)]:connections:(4 8 12 16)' \
+                '(-o --output)'{-o,--output}'[Output filename for aria2c/gdown]:file:_files' \
+                '(-d --dir)'{-d,--dir}'[Output directory for aria2c/gdown]:directory:_files -/'
+            ;;
+
+        brightness)
+            if (( CURRENT == 3 )); then
+                _values 'brightness action' \
+                    'up[Increase brightness (default 10%)]' \
+                    'down[Decrease brightness (default 10%)]' \
+                    'set[Set exact brightness percentage (1-100)]' \
+                    'get[Print current brightness percentage]' \
+                    'reset[Reset brightness to 100%]'
+            elif (( CURRENT == 4 )); then
+                case "${words[3]}" in
+                    up|down) _values 'step (%)' 5 10 15 20 ;;
+                    set)     _values 'brightness (%)' 10 25 40 50 60 75 90 100 ;;
+                esac
+            fi
             ;;
 
         audio)

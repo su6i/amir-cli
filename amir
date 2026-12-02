@@ -274,6 +274,10 @@ case "$COMMAND" in
         shift
         if [[ -f "$LIB_DIR/commands/clip.sh" ]]; then source "$LIB_DIR/commands/clip.sh"; run_clip "$@"; exit $?; fi
         ;;
+    brightness)
+        shift
+        if [[ -f "$LIB_DIR/commands/brightness.sh" ]]; then source "$LIB_DIR/commands/brightness.sh"; run_brightness "$@"; exit $?; fi
+        ;;
     router|ai)
         shift
         if [[ -f "$LIB_DIR/commands/router.sh" ]]; then source "$LIB_DIR/commands/router.sh"; run_router "$@"; exit $?; fi

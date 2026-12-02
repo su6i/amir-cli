@@ -32,16 +32,31 @@ run_download() {
     source "$LIB_DIR/commands/video.sh"
     source "$LIB_DIR/commands/download_course_site.sh"
 
-    # Extract URL and --format flag before delegating
+    # Extract URL and flags before delegating
     local URL=""
     local IMG_FORMAT="jpg"
     local KEEP_SOURCE_CODEC=false
+    local FORCE_ARIA2=false
+    local FORCE_GDRIVE=false
+    local ARIA2_CONNECTIONS=16
+    local OUT_FILE=""
+    local OUT_DIR=""
     local -a PASSTHROUGH=()
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --format|-f)
                 IMG_FORMAT="$2"; shift 2 ;;
+            --fast|--aria2)
+                FORCE_ARIA2=true; shift ;;
+            --gdrive)
+                FORCE_GDRIVE=true; shift ;;
+            --connections|-c)
+                ARIA2_CONNECTIONS="$2"; shift 2 ;;
+            --output|-o)
+                OUT_FILE="$2"; shift 2 ;;
+            --dir|-d)
+                OUT_DIR="$2"; shift 2 ;;
             --keep-codec)
                 # video_download() (yt-dlp path) parses --keep-codec itself from
                 # PASSTHROUGH, so it must stay in the array; we also capture it
@@ -68,13 +83,102 @@ run_download() {
         return 1
     fi
 
-    if [[ "$URL" =~ (instagram\.com|instagr\.am) ]]; then
+    if [[ "$FORCE_GDRIVE" == "true" ]] || [[ "$URL" =~ (drive\.google\.com|docs\.google\.com) ]]; then
+        _download_gdrive "$URL" "$OUT_FILE" "$OUT_DIR"
+    elif [[ "$FORCE_ARIA2" == "true" ]] || _url_is_direct_file "$URL"; then
+        _download_aria2 "$URL" "$ARIA2_CONNECTIONS" "$OUT_FILE" "$OUT_DIR"
+    elif [[ "$URL" =~ (instagram\.com|instagr\.am) ]]; then
         _download_instagram "$IMG_FORMAT" "$KEEP_SOURCE_CODEC" "${PASSTHROUGH[@]}"
     elif _url_is_course_site "$URL"; then
         _download_course_site "${PASSTHROUGH[@]}"
     else
         video_download "${PASSTHROUGH[@]}"
     fi
+}
+
+# ── Direct multi-connection download (aria2c) & Google Drive (gdown) ──────────
+
+_url_is_direct_file() {
+    local _url_no_query="${1%%\?*}"
+    _url_no_query="${_url_no_query%%#*}"
+    local _lower
+    _lower=$(printf '%s' "$_url_no_query" | tr '[:upper:]' '[:lower:]')
+    [[ "$_lower" =~ \.(iso|img|qcow2|zip|tar|tgz|tar\.gz|tar\.xz|tar\.bz2|tar\.zst|7z|rar|gz|xz|bz2|zst|deb|rpm|dmg|pkg|appimage|exe|msi|apk|bin|pdf|whl|onnx|safetensors|gguf|pt)$ ]]
+}
+
+_download_aria2() {
+    local url="$1"
+    local conns="${2:-16}"
+    local out_file="${3:-}"
+    local out_dir="${4:-}"
+
+    if ! [[ "$conns" =~ ^[0-9]+$ ]] || (( conns < 1 || conns > 16 )); then
+        conns=16
+    fi
+
+    if command -v aria2c >/dev/null 2>&1; then
+        local -a aria_args=(
+            -x "$conns"
+            -s "$conns"
+            -k 1M
+            -c
+            --file-allocation=none
+            --auto-file-name-renaming=false
+        )
+        [[ -n "$out_dir" ]] && aria_args+=(-d "$out_dir")
+        [[ -n "$out_file" ]] && aria_args+=(-o "$out_file")
+        log_info "⚡ Downloading with aria2c (${conns} connections)..." >&2
+        aria2c "${aria_args[@]}" "$url"
+        return $?
+    fi
+
+    log_info "ℹ️  aria2c not found — falling back to curl (install 'aria2' for ${conns}-connection speed)." >&2
+    local target_dir="${out_dir:-.}"
+    mkdir -p "$target_dir"
+    if [[ -n "$out_file" ]]; then
+        curl -fL -C - --progress-bar "$url" -o "$target_dir/$out_file"
+    else
+        (cd "$target_dir" && curl -fLO -C - --progress-bar "$url")
+    fi
+}
+
+_download_gdrive() {
+    local url="$1"
+    local out_file="${2:-}"
+    local out_dir="${3:-}"
+
+    local -a gdown_cmd=()
+    if command -v gdown >/dev/null 2>&1; then
+        gdown_cmd=(gdown)
+    elif command -v uvx >/dev/null 2>&1; then
+        gdown_cmd=(uvx gdown)
+    else
+        echo "❌ Error: 'gdown' is required for Google Drive URLs." >&2
+        echo "   Install it with: uv tool install gdown" >&2
+        return 1
+    fi
+
+    local -a args=()
+    if [[ "$url" == *"/folders/"* ]]; then
+        args+=(--folder)
+    else
+        args+=(--fuzzy)
+    fi
+
+    local target_out=""
+    if [[ -n "$out_dir" && -n "$out_file" ]]; then
+        mkdir -p "$out_dir"
+        target_out="$out_dir/$out_file"
+    elif [[ -n "$out_file" ]]; then
+        target_out="$out_file"
+    elif [[ -n "$out_dir" ]]; then
+        mkdir -p "$out_dir"
+        target_out="${out_dir%/}/"
+    fi
+    [[ -n "$target_out" ]] && args+=(-O "$target_out")
+
+    log_info "☁️  Downloading from Google Drive via gdown..." >&2
+    "${gdown_cmd[@]}" "${args[@]}" "$url"
 }
 
 # ── Private course-site routing ───────────────────────────────────────────────
@@ -513,6 +617,13 @@ Options:
   Instagram photo/carousel options:
     --format <fmt>         Image format: jpg (default), png, webp
 
+  Direct file (aria2c 16-connection) & Google Drive (gdown) options:
+    --fast, --aria2        Force multi-connection aria2c download (auto for .iso/.zip/.tar.gz/.deb/...)
+    -c, --connections <N>  Parallel connections for aria2c (1-16, default: 16)
+    --gdrive               Force Google Drive download via gdown (auto for drive.google.com)
+    -o, --output <file>    Custom output filename (aria2c / gdown)
+    -d, --dir <path>       Destination directory (aria2c / gdown)
+
   Private course sites (courses YOU purchased — needs your logged-in session):
     Enable by listing your hostnames in AMIR_COURSE_SITE_DOMAINS (.env) or
     course_site.domains (~/.amir/config.yaml). Unset = disabled.
@@ -526,6 +637,8 @@ Examples:
   amir download https://www.instagram.com/p/ABC123/
   amir download https://www.instagram.com/p/ABC123/ --format png
   amir download https://www.instagram.com/reel/XYZ456/ -R 1080
+  amir download https://drive.google.com/file/d/FILE_ID/view
+  amir download https://example.com/archive.tar.gz --fast -c 16
   amir download https://twitter.com/user/status/123456
 EOF
 }

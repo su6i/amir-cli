@@ -29,6 +29,7 @@ run_help() {
             speed)                source "$LIB_DIR/commands/speed.sh"; run_speed --help ;;
             todo)                 source "$LIB_DIR/commands/todo.sh"; run_todo --help ;;
             clip)                 source "$LIB_DIR/commands/clip.sh"; run_clip --help ;;
+            brightness)           source "$LIB_DIR/commands/brightness.sh"; run_brightness --help ;;
             router|ai)            source "$LIB_DIR/commands/router.sh"; run_router --help ;;
             dashboard)            source "$LIB_DIR/commands/dashboard.sh"; run_dashboard --help ;;
             watermark)            source "$LIB_DIR/commands/watermark.sh"; run_watermark --help ;;
@@ -82,6 +83,7 @@ run_help() {
     echo ""
     echo -e "${BOLD}Utilities:${NC}"
     echo "  clip <text|file>             Smart clipboard tool"
+    echo "  brightness <up|down|N|reset> Cross-platform screen brightness (macOS/Wayland/X11/TTY)"
     echo "  clean                        Clean system cache/trash"
     echo "  transfer <file>              Upload a file, copy the link to clipboard"
     echo "  lock / unlock <file>         GPG-encrypt / decrypt a file"
